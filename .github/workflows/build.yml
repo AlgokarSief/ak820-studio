@@ -1,0 +1,55 @@
+name: Build Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
+
+      - name: Build exe
+        run: python -m PyInstaller --noconfirm --clean ak820_studio.spec
+
+      - name: Checksum
+        run: certutil -hashfile dist/AK820Studio.exe SHA256
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AK820Studio-windows
+          path: dist/AK820Studio.exe
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: AK820 Studio v1.0
+          body: |
+            First release of AK820 Studio: lighting, per-key RGB, lights off/on,
+            battery and profiles for the AJAZZ AK820 Max (tri-mode RGB, 1a2c:a036
+            over USB-C and 1a2c:8fff over the 2.4 GHz dongle).
+
+            Windows exe, unsigned: SmartScreen shows "More info" then "Run anyway".
+            Close the official AJAZZ driver before running it.
+          files: dist/AK820Studio.exe
